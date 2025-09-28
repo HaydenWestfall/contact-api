@@ -1,14 +1,34 @@
 {
-  "name": "contactform-api",
+  "name": "contact-api",
   "version": "1.0.0",
+  "description": "Professional SMTP forwarding service for contact forms",
   "type": "module",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "lint": "echo \"No linter configured\""
   },
+  "keywords": [
+    "smtp",
+    "contact-form",
+    "email",
+    "api"
+  ],
+  "author": "Hayden Westfall",
+  "license": "MIT",
   "dependencies": {
-    "body-parser": "^1.20.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.2",
     "express": "^4.18.2",
-    "node-fetch": "^3.3.2"
+    "express-rate-limit": "^7.1.5",
+    "express-validator": "^7.0.1",
+    "helmet": "^7.1.0",
+    "node-fetch": "^3.3.2",
+    "winston": "^3.11.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
   }
 }
