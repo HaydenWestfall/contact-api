@@ -51,7 +51,9 @@ const limiter = rateLimit({
 });
 
 // CORS configuration
-const allowedOrigins = ["http://localhost:5173", "https://connerpohlinstruction.com"];
+const allowedOrigins = process.env.CORS_ORIGINS
+  ? process.env.CORS_ORIGINS.split(",").map((origin) => origin.trim())
+  : ["http://localhost:5173", "https://connerpohlinstruction.com"];
 
 app.use(
   cors({
