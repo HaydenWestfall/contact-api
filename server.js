@@ -95,7 +95,7 @@ app.get("/health", (req, res) => {
 // Basic root endpoint
 app.get("/", (req, res) => {
   res.json({
-    message: "Event Inquiry API",
+    message: "Contact Form API",
     version: "1.0.0",
     status: "running",
     endpoints: {
@@ -116,37 +116,13 @@ app.post(
       .withMessage("Name is required and must be between 1 and 100 characters")
       .escape(),
     body("email").isEmail().withMessage("Must provide a valid email address").normalizeEmail(),
-    body("eventLocation")
-      .trim()
-      .isLength({ min: 1, max: 200 })
-      .withMessage("Event location is required and must be between 1 and 200 characters")
-      .escape(),
-    body("eventType")
-      .trim()
-      .isLength({ max: 100 })
-      .withMessage("Event type is required and must be less than 100 characters")
-      .escape(),
-    body("eventDate")
-      .trim()
-      .isLength({ max: 50 })
-      .withMessage("Event date is required and must be less than 50 characters")
-      .escape(),
-    body("eventBudget")
-      .trim()
-      .isLength({ max: 50 })
-      .withMessage("Event budget is required and must be less than 50 characters")
-      .escape(),
-    body("guestCount")
+    // Dynamic validation for additional string fields
+    body("*")
       .optional()
-      .trim()
-      .isLength({ max: 20 })
-      .withMessage("Guest count must be less than 20 characters")
-      .escape(),
-    body("message")
-      .optional()
+      .if((value) => typeof value === "string")
       .trim()
       .isLength({ max: 2000 })
-      .withMessage("Message must be less than 2000 characters")
+      .withMessage("Field must be a string with maximum 2000 characters")
       .escape(),
   ],
   async (req, res) => {
@@ -164,15 +140,25 @@ app.post(
       });
     }
 
-    const { name, email, eventLocation, eventType, eventDate, eventBudget, guestCount, message } = req.body;
+    // Extract required fields
+    const { name, email } = req.body;
 
-    logger.info("Processing event inquiry form submission", {
+    // Extract all other fields dynamically
+    const additionalFields = {};
+    Object.keys(req.body).forEach((key) => {
+      if (key !== "name" && key !== "email") {
+        // Ensure all additional fields are strings
+        if (typeof req.body[key] === "string") {
+          additionalFields[key] = req.body[key];
+        }
+      }
+    });
+
+    logger.info("Processing contact form submission", {
       name,
       email: email.substring(0, 3) + "***", // Log partial email for privacy
-      eventLocation,
-      eventType: eventType || "Not specified",
-      hasMessage: !!message,
-      messageLength: message?.length || 0,
+      additionalFieldsCount: Object.keys(additionalFields).length,
+      additionalFields: Object.keys(additionalFields),
       ip: req.ip,
     });
 
@@ -182,36 +168,36 @@ app.post(
         throw new Error("Missing required SMTP2GO configuration");
       }
 
+      // Build dynamic email content
+      const textFields = [`Name: ${name}`, `Email: ${email}`];
+      const htmlFields = [`<p><strong>Name:</strong> ${name}</p>`, `<p><strong>Email:</strong> ${email}</p>`];
+
+      // Add additional fields dynamically
+      Object.entries(additionalFields).forEach(([key, value]) => {
+        if (value && value.trim()) {
+          // Format field name for display (convert camelCase to Title Case)
+          const displayName = key.replace(/([A-Z])/g, " $1").replace(/^./, (str) => str.toUpperCase());
+          textFields.push(`${displayName}: ${value}`);
+          htmlFields.push(`<p><strong>${displayName}:</strong> ${value}</p>`);
+        }
+      });
+
       const emailPayload = {
         api_key: process.env.SMTP2GO_API_KEY,
         to: [process.env.RECEIVER_EMAIL_ADDRESS],
         sender: process.env.SENDER_EMAIL_ADDRESS,
-        subject: `New Event Inquiry from ${name}`,
-        text_body: `Name: ${name}
-Email: ${email}
-Event Location: ${eventLocation}
-${eventType ? `Event Type: ${eventType}` : ""}
-${eventDate ? `Event Date: ${eventDate}` : ""}
-${eventBudget ? `Event Budget: ${eventBudget}` : ""}
-${guestCount ? `Guest Count: ${guestCount}` : ""}
-${message ? `Message:\n${message}` : ""}
+        subject: `New Contact Form Submission from ${name}`,
+        text_body: `${textFields.join("\n")}
 
 ---
-Sent via Event Inquiry API
+Sent via Contact API
 Time: ${new Date().toISOString()}
 IP: ${req.ip}`,
-        html_body: `<h2>New Event Inquiry</h2>
-<p><strong>Name:</strong> ${name}</p>
-<p><strong>Email:</strong> ${email}</p>
-<p><strong>Event Location:</strong> ${eventLocation}</p>
-${eventType ? `<p><strong>Event Type:</strong> ${eventType}</p>` : ""}
-${eventDate ? `<p><strong>Event Date:</strong> ${eventDate}</p>` : ""}
-${eventBudget ? `<p><strong>Event Budget:</strong> ${eventBudget}</p>` : ""}
-${guestCount ? `<p><strong>Guest Count:</strong> ${guestCount}</p>` : ""}
-${message ? `<h3>Message:</h3><p>${message.replace(/\n/g, "<br>")}</p>` : ""}
+        html_body: `<h2>New Contact Form Submission</h2>
+${htmlFields.join("\n")}
 <hr>
 <small>
-  Sent via Event Inquiry API<br>
+  Sent via Contact API<br>
   Time: ${new Date().toISOString()}<br>
   IP: ${req.ip}
 </small>`,
@@ -257,7 +243,7 @@ ${message ? `<h3>Message:</h3><p>${message.replace(/\n/g, "<br>")}</p>` : ""}
         });
         return res.status(200).json({
           success: true,
-          message: "Your event inquiry has been sent successfully!",
+          message: "Your contact form submission has been sent successfully!",
         });
       } else {
         // Enhanced error logging with more details
